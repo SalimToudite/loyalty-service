@@ -8,7 +8,7 @@ import java.util.Optional;
 import com.carrefour.loyalty.domain.LoyaltyAccount;
 
 /** Faux repository pour les tests : les comptes sont gardés dans une Map. */
-class InMemoryLoyaltyAccountRepository implements LoyaltyAccountRepository {
+public class InMemoryLoyaltyAccountRepository implements LoyaltyAccountRepository {
 
 	private Map<String, LoyaltyAccount> accounts = new HashMap<>();
 
