@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,11 +21,12 @@ import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
 
+import com.carrefour.loyalty.adapter.in.scheduler.ExpirationJob;
 import com.carrefour.loyalty.application.LoyaltyService;
 
 /**
- * Test de bout en bout avec un vrai Kafka (embarqué) et la base H2 :
- * la caisse envoie un achat → les points sont crédités → l'événement PointsEarned est publié.
+ * Tests de bout en bout avec un vrai Kafka (embarqué) et la base H2 :
+ * achat reçu de la caisse → points crédités → événements publiés sur loyalty.events.
  */
 @SpringBootTest
 @EmbeddedKafka(topics = { "purchases.completed", "loyalty.events" },
@@ -38,30 +42,72 @@ class LoyaltyKafkaIntegrationTest {
 	@Autowired
 	private LoyaltyService loyaltyService;
 
-	@Test
-	void purchase_message_credits_points_and_publishes_points_earned() {
-		Consumer<String, String> eventsConsumer = subscribeToLoyaltyEvents();
+	@Autowired
+	private ExpirationJob expirationJob;
 
-		kafkaTemplate.send("purchases.completed", "client-42", """
-				{"purchaseId":"achat-123","customerId":"client-42","amountPaid":42.99,"purchasedAt":"2026-06-01T10:00:00Z"}
-				""");
+	private Consumer<String, String> eventsConsumer;
 
-		ConsumerRecord<String, String> event = KafkaTestUtils.getSingleRecord(eventsConsumer,
-				"loyalty.events", Duration.ofSeconds(30));
-		assertThat(event.key()).isEqualTo("client-42");
-		assertThat(new String(event.headers().lastHeader("eventType").value(), StandardCharsets.UTF_8))
-				.isEqualTo("PointsEarned");
-		assertThat(event.value()).contains("\"purchaseId\":\"achat-123\"", "\"points\":42");
+	@BeforeEach
+	void subscribeToLoyaltyEvents() {
+		Map<String, Object> props = KafkaTestUtils.consumerProps(embeddedKafka, "test-" + System.nanoTime(), true);
+		eventsConsumer = new DefaultKafkaConsumerFactory<>(props,
+				new StringDeserializer(), new StringDeserializer()).createConsumer();
+		embeddedKafka.consumeFromAnEmbeddedTopic(eventsConsumer, "loyalty.events");
+	}
 
-		assertThat(loyaltyService.getBalance("client-42")).isEqualTo(42);
+	@AfterEach
+	void closeConsumer() {
 		eventsConsumer.close();
 	}
 
-	private Consumer<String, String> subscribeToLoyaltyEvents() {
-		Map<String, Object> props = KafkaTestUtils.consumerProps(embeddedKafka, "test-consumer", true);
-		Consumer<String, String> consumer = new DefaultKafkaConsumerFactory<>(props,
-				new StringDeserializer(), new StringDeserializer()).createConsumer();
-		embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "loyalty.events");
-		return consumer;
+	@Test
+	void purchase_message_credits_points_and_publishes_points_earned() {
+		sendPurchase("client-42", "achat-123", "42.99", Instant.now());
+
+		ConsumerRecord<String, String> event = waitForEvent("client-42", "PointsEarned");
+		assertThat(event.value()).contains("\"purchaseId\":\"achat-123\"", "\"points\":42");
+		assertThat(loyaltyService.getBalance("client-42")).isEqualTo(42);
+	}
+
+	@Test
+	void nightly_job_expires_old_points_and_publishes_points_expired() {
+		sendPurchase("client-expire", "achat-ancien", "80", Instant.now().minus(Duration.ofDays(400)));
+		waitForEvent("client-expire", "PointsEarned");
+
+		expirationJob.run();
+
+		ConsumerRecord<String, String> event = waitForEvent("client-expire", "PointsExpired");
+		assertThat(event.value()).contains("\"points\":80");
+	}
+
+	@Test
+	void nightly_job_publishes_a_reminder_30_days_before_expiry() {
+		sendPurchase("client-rappel", "achat-bientot", "80", Instant.now().minus(Duration.ofDays(340)));
+		waitForEvent("client-rappel", "PointsEarned");
+
+		expirationJob.run();
+
+		ConsumerRecord<String, String> event = waitForEvent("client-rappel", "PointsExpiringSoon");
+		assertThat(event.value()).contains("\"points\":80");
+	}
+
+	private void sendPurchase(String customerId, String purchaseId, String amount, Instant purchasedAt) {
+		kafkaTemplate.send("purchases.completed", customerId,
+				"{\"purchaseId\":\"" + purchaseId + "\",\"customerId\":\"" + customerId
+						+ "\",\"amountPaid\":" + amount + ",\"purchasedAt\":\"" + purchasedAt + "\"}");
+	}
+
+	/** Lit loyalty.events jusqu'à recevoir l'événement attendu pour ce client (30 secondes maximum). */
+	private ConsumerRecord<String, String> waitForEvent(String customerId, String eventType) {
+		Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+		while (Instant.now().isBefore(deadline)) {
+			for (ConsumerRecord<String, String> record : eventsConsumer.poll(Duration.ofMillis(500))) {
+				String type = new String(record.headers().lastHeader("eventType").value(), StandardCharsets.UTF_8);
+				if (record.key().equals(customerId) && type.equals(eventType)) {
+					return record;
+				}
+			}
+		}
+		throw new AssertionError("Événement " + eventType + " non reçu pour " + customerId);
 	}
 }
