@@ -9,8 +9,15 @@ spring:
       group-id: loyalty-service
       auto-offset-reset: earliest
 
-# Règles du programme de fidélité (voir « Hypothèses » dans docs/criteres-acceptation.md)
 loyalty:
+  topics:
+    purchases: purchases.completed   # entrée : achats envoyés par la caisse
+    events: loyalty.events           # sortie : événements fidélité (gains, dépenses, expirations, rappels)
+
+  expiration:
+    cron: "0 0 2 * * *"   # tous les jours à 2h00 (seconde minute heure jour mois jour-de-semaine)
+
+  # Règles du programme de fidélité (voir « Hypothèses » dans docs/criteres-acceptation.md)
   rules:
     points-per-euro: 1
     euro-per-point: 0.01

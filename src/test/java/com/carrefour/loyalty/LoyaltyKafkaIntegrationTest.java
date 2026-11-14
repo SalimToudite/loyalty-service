@@ -18,8 +18,6 @@ import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
 
-import com.carrefour.loyalty.adapter.in.kafka.PurchaseListener;
-import com.carrefour.loyalty.adapter.out.kafka.KafkaEventPublisher;
 import com.carrefour.loyalty.application.LoyaltyService;
 
 /**
@@ -27,7 +25,7 @@ import com.carrefour.loyalty.application.LoyaltyService;
  * la caisse envoie un achat → les points sont crédités → l'événement PointsEarned est publié.
  */
 @SpringBootTest
-@EmbeddedKafka(topics = { PurchaseListener.TOPIC, KafkaEventPublisher.TOPIC },
+@EmbeddedKafka(topics = { "purchases.completed", "loyalty.events" },
 		bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class LoyaltyKafkaIntegrationTest {
 
@@ -44,12 +42,12 @@ class LoyaltyKafkaIntegrationTest {
 	void purchase_message_credits_points_and_publishes_points_earned() {
 		Consumer<String, String> eventsConsumer = subscribeToLoyaltyEvents();
 
-		kafkaTemplate.send(PurchaseListener.TOPIC, "client-42", """
+		kafkaTemplate.send("purchases.completed", "client-42", """
 				{"purchaseId":"achat-123","customerId":"client-42","amountPaid":42.99,"purchasedAt":"2026-06-01T10:00:00Z"}
 				""");
 
 		ConsumerRecord<String, String> event = KafkaTestUtils.getSingleRecord(eventsConsumer,
-				KafkaEventPublisher.TOPIC, Duration.ofSeconds(30));
+				"loyalty.events", Duration.ofSeconds(30));
 		assertThat(event.key()).isEqualTo("client-42");
 		assertThat(new String(event.headers().lastHeader("eventType").value(), StandardCharsets.UTF_8))
 				.isEqualTo("PointsEarned");
@@ -63,7 +61,7 @@ class LoyaltyKafkaIntegrationTest {
 		Map<String, Object> props = KafkaTestUtils.consumerProps(embeddedKafka, "test-consumer", true);
 		Consumer<String, String> consumer = new DefaultKafkaConsumerFactory<>(props,
 				new StringDeserializer(), new StringDeserializer()).createConsumer();
-		embeddedKafka.consumeFromAnEmbeddedTopic(consumer, KafkaEventPublisher.TOPIC);
+		embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "loyalty.events");
 		return consumer;
 	}
 }

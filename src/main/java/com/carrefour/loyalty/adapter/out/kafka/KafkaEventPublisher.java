@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -25,14 +26,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class KafkaEventPublisher implements LoyaltyEventPublisher {
 
-	public static final String TOPIC = "loyalty.events";
-
 	private KafkaTemplate<String, String> kafkaTemplate;
 	private JsonMapper jsonMapper;
+	private String topic;
 
-	public KafkaEventPublisher(KafkaTemplate<String, String> kafkaTemplate, JsonMapper jsonMapper) {
+	public KafkaEventPublisher(KafkaTemplate<String, String> kafkaTemplate, JsonMapper jsonMapper,
+			@Value("${loyalty.topics.events}") String topic) {
 		this.kafkaTemplate = kafkaTemplate;
 		this.jsonMapper = jsonMapper;
+		this.topic = topic;
 	}
 
 	/** Les événements ne partent qu'après la validation en base (afterCommit). */
@@ -52,7 +54,7 @@ public class KafkaEventPublisher implements LoyaltyEventPublisher {
 
 	private void send(List<LoyaltyEvent> events) {
 		for (LoyaltyEvent event : events) {
-			ProducerRecord<String, String> record = new ProducerRecord<>(TOPIC, event.customerId(),
+			ProducerRecord<String, String> record = new ProducerRecord<>(topic,event.customerId(),
 					jsonMapper.writeValueAsString(event));
 			record.headers().add("eventType", event.getClass().getSimpleName().getBytes(StandardCharsets.UTF_8));
 			kafkaTemplate.send(record);

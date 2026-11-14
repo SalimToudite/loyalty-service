@@ -16,8 +16,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class PurchaseListener {
 
-	public static final String TOPIC = "purchases.completed";
-
 	private final LoyaltyService loyaltyService;
 	private final JsonMapper jsonMapper;
 
@@ -26,7 +24,7 @@ public class PurchaseListener {
 		this.jsonMapper = jsonMapper;
 	}
 
-	@KafkaListener(topics = TOPIC)
+	@KafkaListener(topics = "${loyalty.topics.purchases}")
 	public void onPurchaseCompleted(String message) {
 		PurchaseCompletedMessage purchase = jsonMapper.readValue(message, PurchaseCompletedMessage.class);
 		loyaltyService.earnPoints(purchase.customerId(), purchase.purchaseId(), purchase.amountPaid(),
