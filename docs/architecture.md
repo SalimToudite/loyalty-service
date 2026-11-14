@@ -135,8 +135,8 @@ flowchart LR
 | Domaine | `domain` | Les règles métier, en Java pur | `LoyaltyAccount.redeem()` applique le FIFO |
 | Application | `application` | Enchaîne les étapes d'un cas d'utilisation : charger le compte, appeler le domaine, sauvegarder, publier | `LoyaltyService.redeem(customerId, request)` |
 | Port | `application` | Une **interface** : ce dont l'application a besoin, sans dire comment c'est fait | `LoyaltyAccountRepository.save(account)` |
-| Adaptateur entrant | `infrastructure` | Reçoit une demande de l'extérieur et appelle l'application | contrôleur REST, listener Kafka, tâche planifiée |
-| Adaptateur sortant | `infrastructure` | Implémente un port avec une vraie technologie | JPA/H2 pour la base, KafkaTemplate pour publier |
+| Adaptateur entrant | `adapter.in` | Reçoit une demande de l'extérieur et appelle l'application | contrôleur REST, listener Kafka, tâche planifiée |
+| Adaptateur sortant | `adapter.out` | Implémente un port avec une vraie technologie | JPA/H2 pour la base, KafkaTemplate pour publier |
 
 **Règle d'or :** les dépendances vont toujours **vers le centre**. Le domaine ne connaît pas l'application, l'application ne connaît pas Kafka ni JPA (elle ne connaît que les ports).
 

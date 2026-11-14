@@ -9,7 +9,7 @@ import com.carrefour.loyalty.domain.LoyaltyAccount;
  * Port de sortie : stockage des comptes fidélité.
  *
  * L'application dit ce dont elle a besoin, sans dire comment c'est stocké.
- * L'implémentation (JPA / H2) se trouve dans la couche infrastructure.
+ * L'implémentation (JPA / H2) se trouve dans les adaptateurs (package adapter.out).
  */
 public interface LoyaltyAccountRepository {
 
