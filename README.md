@@ -139,3 +139,14 @@ Volontairement hors du MVP, pour rester dans le temps imparti :
 - **Volume** : un très grand nombre de comptes → traitement par lots (Spring Batch) ;
 - **Rappels** : un seul rappel à J-30 → ajouter J-7 ;
 - **Fonctionnel** : historique des opérations, annulation d'une dépense, sécurité de l'API (OAuth2), service de notification.
+
+## Développement assisté par IA
+
+Un agent IA (Claude Code) a été utilisé comme assistant de développement. Les choix (règles métier,
+architecture, conventions) et la validation de chaque étape restent ceux du développeur ; l'agent est cadré par :
+
+- [AGENTS.md](AGENTS.md) : consignes pour l'agent (commandes, règles d'architecture, tests, git) ;
+  `CLAUDE.md` l'importe pour Claude Code ;
+- le harness `.claude/` :
+  - `settings.json` : permissions (tests autorisés, commit soumis à validation, `git push` interdit) ;
+  - `hooks/run-tests.sh` : hook `Stop` ; si le code a changé, l'agent ne peut pas terminer tant que `./mvnw test` échoue.
