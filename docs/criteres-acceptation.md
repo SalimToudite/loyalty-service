@@ -97,7 +97,7 @@ flowchart LR
         Job["Traitement nocturne<br/>expiration + rappels"]
     end
     LS -- "Kafka : loyalty.events" --> CRM["CRM / Analytics"]
-    LS -- "Kafka : loyalty.notifications" --> Notif["Service de notification<br/>(email / push)"]
+    LS -- "Kafka : loyalty.events<br/>(PointsExpiringSoon)" --> Notif["Service de notification<br/>(email / push)"]
 ```
 
 ## Modèle du domaine (classes métier)

@@ -116,7 +116,7 @@ flowchart LR
     end
     subgraph Sortants["Adaptateurs sortants (qu'on appelle)"]
         JPA["JpaLoyaltyAccountRepository<br/>base H2"]
-        KOUT["KafkaEventPublisher<br/>loyalty.events / loyalty.notifications"]
+        KOUT["KafkaEventPublisher<br/>loyalty.events"]
     end
     REST --> SVC
     KIN --> SVC

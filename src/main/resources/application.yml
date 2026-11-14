@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: loyalty-service
+  jpa:
+    open-in-view: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: loyalty-service
+      auto-offset-reset: earliest
+
+# Règles du programme de fidélité (voir « Hypothèses » dans docs/criteres-acceptation.md)
+loyalty:
+  rules:
+    points-per-euro: 1
+    euro-per-point: 0.01
+    points-validity: 365d
+    reminder-before-expiry: 30d
+    voucher:
+      min-points: 500
+      points-step: 100
+      validity: 90d
+    donation:
+      min-points: 100
+      charities:
+        - RESTOS_DU_COEUR
+        - SECOURS_POPULAIRE
+        - CROIX_ROUGE
